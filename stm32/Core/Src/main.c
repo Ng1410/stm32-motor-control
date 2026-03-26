@@ -2,15 +2,17 @@
 /**
   ******************************************************************************
   * @file           : main.c
-  * @brief          : Motor + Encoder + SPI Slave — STM32H750VBT6
+  * @brief          : Motor + Encoder + UART Comm — STM32H750VBT6
   *
   * WIRING
-  *   PA0  TIM2_CH1  -> TB6600 STEP
-  *   PB1  GPIO out  -> TB6600 DIR
-  *   PB2  GPIO out  -> TB6600 ENA (active LOW)
+  *   PA0  TIM2_CH1  → TB6600 STEP
+  *   PB1  GPIO out  → TB6600 DIR
+  *   PB2  GPIO out  → TB6600 ENA (active LOW)
   *
-  *   SPI1 slave (Jetson -> STM32)
-  *   PA4 NSS, PA5 SCK, PA6 MISO, PA7 MOSI
+  *   USART2 (Jetson ↔ STM32)
+  *   PA2  USART2_TX (AF7) → Jetson pin 10 (RX)
+  *   PA3  USART2_RX (AF7) ← Jetson pin  8 (TX)
+  *   GND                  ← Jetson GND
   *
   *   Absolute encoder (if USE_ABSOLUTE_ENCODER)
   *   PB10 CS, PB11 CLK, PB12 DO
@@ -28,7 +30,7 @@
 #include <string.h>
 #include "packets.h"
 #include "motor.h"
-#include "spi_slave.h"
+#include "uart_comm.h"
 #include "encoder.h"
 #include "calibration.h"
 #include "control_loop.h"
@@ -36,34 +38,19 @@
 #include "fault_manager.h"
 /* USER CODE END Includes */
 
-/* Private typedef -----------------------------------------------------------*/
-/* USER CODE BEGIN PTD */
-/* USER CODE END PTD */
-
-/* Private define ------------------------------------------------------------*/
-/* USER CODE BEGIN PD */
-/* USER CODE END PD */
-
-/* Private macro -------------------------------------------------------------*/
-/* USER CODE BEGIN PM */
-/* USER CODE END PM */
-
 /* Private variables ---------------------------------------------------------*/
-SPI_HandleTypeDef hspi1;
-TIM_HandleTypeDef htim2;
+UART_HandleTypeDef huart2;
+TIM_HandleTypeDef  htim2;
 #ifndef USE_ABSOLUTE_ENCODER
-TIM_HandleTypeDef htim3;
+TIM_HandleTypeDef  htim3;
 #endif
-
-static DMA_HandleTypeDef s_dma_spi1_rx;
-static DMA_HandleTypeDef s_dma_spi1_tx;
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 void PeriphCommonClock_Config(void);
 static void MPU_Config(void);
 static void MX_GPIO_Init(void);
-static void MX_SPI1_Init(void);
+static void MX_USART2_Init(void);
 static void MX_TIM2_Init(void);
 #ifndef USE_ABSOLUTE_ENCODER
 static void MX_TIM3_Init(void);
@@ -85,19 +72,19 @@ static void user_init(void)
     Calib_Init();
     ControlLoop_Init();
     FaultMgr_Init();
-    SpiSlave_Init();
+    UartComm_Init();
 }
 
 static void user_loop(void)
 {
-    if (SpiSlave_MsSinceLastFrame() > SPI_WATCHDOG_MS) {
+    if (UartComm_MsSinceLastFrame() > UART_WATCHDOG_MS) {
         Motor_Stop(1);
         motor.error_flags |= ERR_WATCHDOG;
     }
 
-    if (SpiSlave_IsFrameReady()) {
+    if (UartComm_IsFrameReady()) {
         CommandPacket_t cmd;
-        SpiSlave_GetCommand(&cmd);
+        UartComm_GetCommand(&cmd);   /* copies frame + re-arms RX */
 
         uint8_t valid = 1u;
 
@@ -107,12 +94,12 @@ static void user_loop(void)
         }
 
         if (valid &&
-            crc8((const uint8_t *)&cmd, SPI_PACKET_SIZE - 1u) != cmd.crc) {
+            crc8((const uint8_t *)&cmd, PACKET_SIZE - 1u) != cmd.crc) {
             motor.error_flags |= ERR_CRC;
             valid = 0u;
         }
 
-        FaultMgr_OnSpiFrame(valid);
+        FaultMgr_OnFrame(valid);
 
         if (valid) {
             motor.error_flags = ERR_NONE;
@@ -127,8 +114,8 @@ static void user_loop(void)
         else
             Motor_FillResponse(&rsp);
 
-        SpiSlave_SetResponse(&rsp);
-        SpiSlave_ArmTransfer();
+        UartComm_SetResponse(&rsp);
+        UartComm_SendResponse();
     }
 
     ControlLoop_Tick();
@@ -149,7 +136,7 @@ int main(void)
   PeriphCommonClock_Config();
 
   MX_GPIO_Init();
-  MX_SPI1_Init();
+  MX_USART2_Init();
   MX_TIM2_Init();
 #ifndef USE_ABSOLUTE_ENCODER
   MX_TIM3_Init();
@@ -164,7 +151,7 @@ int main(void)
 }
 
 /**
-  * @brief System Clock Configuration
+  * @brief System Clock Configuration — HSI 64 MHz, no PLL, SCALE3
   * @retval None
   */
 void SystemClock_Config(void)
@@ -177,24 +164,24 @@ void SystemClock_Config(void)
 
   while (!__HAL_PWR_GET_FLAG(PWR_FLAG_VOSRDY)) {}
 
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
-  RCC_OscInitStruct.HSIState = RCC_HSI_DIV1;
+  RCC_OscInitStruct.OscillatorType      = RCC_OSCILLATORTYPE_HSI;
+  RCC_OscInitStruct.HSIState            = RCC_HSI_DIV1;
   RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
-  RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
+  RCC_OscInitStruct.PLL.PLLState        = RCC_PLL_NONE;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
     Error_Handler();
   }
 
-  RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK
-                              | RCC_CLOCKTYPE_SYSCLK
-                              | RCC_CLOCKTYPE_PCLK1
-                              | RCC_CLOCKTYPE_PCLK2
-                              | RCC_CLOCKTYPE_D3PCLK1
-                              | RCC_CLOCKTYPE_D1PCLK1;
-  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSI;
-  RCC_ClkInitStruct.SYSCLKDivider = RCC_SYSCLK_DIV1;
-  RCC_ClkInitStruct.AHBCLKDivider = RCC_HCLK_DIV1;
+  RCC_ClkInitStruct.ClockType      = RCC_CLOCKTYPE_HCLK
+                                   | RCC_CLOCKTYPE_SYSCLK
+                                   | RCC_CLOCKTYPE_PCLK1
+                                   | RCC_CLOCKTYPE_PCLK2
+                                   | RCC_CLOCKTYPE_D3PCLK1
+                                   | RCC_CLOCKTYPE_D1PCLK1;
+  RCC_ClkInitStruct.SYSCLKSource   = RCC_SYSCLKSOURCE_HSI;
+  RCC_ClkInitStruct.SYSCLKDivider  = RCC_SYSCLK_DIV1;
+  RCC_ClkInitStruct.AHBCLKDivider  = RCC_HCLK_DIV1;
   RCC_ClkInitStruct.APB3CLKDivider = RCC_APB3_DIV1;
   RCC_ClkInitStruct.APB1CLKDivider = RCC_APB1_DIV1;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_APB2_DIV1;
@@ -215,7 +202,7 @@ void PeriphCommonClock_Config(void)
   RCC_PeriphCLKInitTypeDef PeriphClkInitStruct = {0};
 
   PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_CKPER;
-  PeriphClkInitStruct.CkperClockSelection = RCC_CLKPSOURCE_HSI;
+  PeriphClkInitStruct.CkperClockSelection  = RCC_CLKPSOURCE_HSI;
   if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInitStruct) != HAL_OK)
   {
     Error_Handler();
@@ -223,98 +210,46 @@ void PeriphCommonClock_Config(void)
 }
 
 /**
-  * @brief SPI1 Initialization Function
-  * @param None
+  * @brief USART2 Initialization — 115200 8N1, PA2 TX / PA3 RX (AF7)
   * @retval None
   */
-static void MX_SPI1_Init(void)
+static void MX_USART2_Init(void)
 {
-  __HAL_RCC_SPI1_CLK_ENABLE();
-  __HAL_RCC_DMA2_CLK_ENABLE();   /* DMAMUX1 enabled implicitly on H7 */
+  __HAL_RCC_USART2_CLK_ENABLE();
 
-  hspi1.Instance = SPI1;
-  hspi1.Init.Mode = SPI_MODE_SLAVE;
-  hspi1.Init.Direction = SPI_DIRECTION_2LINES;
-  hspi1.Init.DataSize = SPI_DATASIZE_8BIT;
-  hspi1.Init.CLKPolarity = SPI_POLARITY_LOW;
-  hspi1.Init.CLKPhase = SPI_PHASE_1EDGE;
-  hspi1.Init.NSS = SPI_NSS_HARD_INPUT;
-  hspi1.Init.FirstBit = SPI_FIRSTBIT_MSB;
-  hspi1.Init.TIMode = SPI_TIMODE_DISABLE;
-  hspi1.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
-  hspi1.Init.CRCPolynomial = 0x7;
-  hspi1.Init.NSSPMode = SPI_NSS_PULSE_DISABLE;
-  hspi1.Init.NSSPolarity = SPI_NSS_POLARITY_LOW;
-  hspi1.Init.FifoThreshold = SPI_FIFO_THRESHOLD_01DATA;
-  hspi1.Init.TxCRCInitializationPattern = SPI_CRC_INITIALIZATION_ALL_ZERO_PATTERN;
-  hspi1.Init.RxCRCInitializationPattern = SPI_CRC_INITIALIZATION_ALL_ZERO_PATTERN;
-  hspi1.Init.MasterSSIdleness = SPI_MASTER_SS_IDLENESS_00CYCLE;
-  hspi1.Init.MasterInterDataIdleness = SPI_MASTER_INTERDATA_IDLENESS_00CYCLE;
-  hspi1.Init.MasterReceiverAutoSusp = SPI_MASTER_RX_AUTOSUSP_DISABLE;
-  hspi1.Init.MasterKeepIOState = SPI_MASTER_KEEP_IO_STATE_DISABLE;
-  hspi1.Init.IOSwap = SPI_IO_SWAP_DISABLE;
+  huart2.Instance                    = USART2;
+  huart2.Init.BaudRate               = 115200;
+  huart2.Init.WordLength             = UART_WORDLENGTH_8B;
+  huart2.Init.StopBits               = UART_STOPBITS_1;
+  huart2.Init.Parity                 = UART_PARITY_NONE;
+  huart2.Init.Mode                   = UART_MODE_TX_RX;
+  huart2.Init.HwFlowCtl              = UART_HWCONTROL_NONE;
+  huart2.Init.OverSampling           = UART_OVERSAMPLING_16;
+  huart2.Init.OneBitSampling         = UART_ONE_BIT_SAMPLE_DISABLE;
+  huart2.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
 
-  if (HAL_SPI_Init(&hspi1) != HAL_OK)
+  if (HAL_UART_Init(&huart2) != HAL_OK)
   {
     Error_Handler();
   }
 
-  s_dma_spi1_rx.Instance                 = DMA2_Stream0;
-  s_dma_spi1_rx.Init.Request             = DMA_REQUEST_SPI1_RX;
-  s_dma_spi1_rx.Init.Direction           = DMA_PERIPH_TO_MEMORY;
-  s_dma_spi1_rx.Init.PeriphInc           = DMA_PINC_DISABLE;
-  s_dma_spi1_rx.Init.MemInc              = DMA_MINC_ENABLE;
-  s_dma_spi1_rx.Init.PeriphDataAlignment = DMA_PDATAALIGN_BYTE;
-  s_dma_spi1_rx.Init.MemDataAlignment    = DMA_MDATAALIGN_BYTE;
-  s_dma_spi1_rx.Init.Mode                = DMA_NORMAL;
-  s_dma_spi1_rx.Init.Priority            = DMA_PRIORITY_LOW;
-  s_dma_spi1_rx.Init.FIFOMode            = DMA_FIFOMODE_DISABLE;
-  if (HAL_DMA_Init(&s_dma_spi1_rx) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  __HAL_LINKDMA(&hspi1, hdmarx, s_dma_spi1_rx);
-
-  s_dma_spi1_tx.Instance                 = DMA2_Stream3;
-  s_dma_spi1_tx.Init.Request             = DMA_REQUEST_SPI1_TX;
-  s_dma_spi1_tx.Init.Direction           = DMA_MEMORY_TO_PERIPH;
-  s_dma_spi1_tx.Init.PeriphInc           = DMA_PINC_DISABLE;
-  s_dma_spi1_tx.Init.MemInc              = DMA_MINC_ENABLE;
-  s_dma_spi1_tx.Init.PeriphDataAlignment = DMA_PDATAALIGN_BYTE;
-  s_dma_spi1_tx.Init.MemDataAlignment    = DMA_MDATAALIGN_BYTE;
-  s_dma_spi1_tx.Init.Mode                = DMA_NORMAL;
-  s_dma_spi1_tx.Init.Priority            = DMA_PRIORITY_LOW;
-  s_dma_spi1_tx.Init.FIFOMode            = DMA_FIFOMODE_DISABLE;
-  if (HAL_DMA_Init(&s_dma_spi1_tx) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  __HAL_LINKDMA(&hspi1, hdmatx, s_dma_spi1_tx);
-
-  HAL_NVIC_SetPriority(DMA2_Stream0_IRQn, 1, 0);
-  HAL_NVIC_EnableIRQ(DMA2_Stream0_IRQn);
-
-  HAL_NVIC_SetPriority(DMA2_Stream3_IRQn, 1, 0);
-  HAL_NVIC_EnableIRQ(DMA2_Stream3_IRQn);
-
-  HAL_NVIC_SetPriority(SPI1_IRQn, 1, 0);
-  HAL_NVIC_EnableIRQ(SPI1_IRQn);
+  HAL_NVIC_SetPriority(USART2_IRQn, 1, 0);
+  HAL_NVIC_EnableIRQ(USART2_IRQn);
 }
 
 /**
-  * @brief TIM2 Initialization Function
-  * @param None
+  * @brief TIM2 Initialization — PWM on PA0 (TIM2_CH1) for STEP pulses
   * @retval None
   */
 static void MX_TIM2_Init(void)
 {
   TIM_OC_InitTypeDef sConfigOC = {0};
 
-  htim2.Instance = TIM2;
-  htim2.Init.Prescaler = 63;                 /* 64MHz / 64 = 1MHz tick */
-  htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
-  htim2.Init.Period = 49999;                 /* placeholder, runtime changes */
-  htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim2.Instance               = TIM2;
+  htim2.Init.Prescaler         = 63;          /* 64 MHz / 64 = 1 MHz tick  */
+  htim2.Init.CounterMode       = TIM_COUNTERMODE_UP;
+  htim2.Init.Period            = 49999;        /* placeholder, set at runtime */
+  htim2.Init.ClockDivision     = TIM_CLOCKDIVISION_DIV1;
   htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
 
   if (HAL_TIM_PWM_Init(&htim2) != HAL_OK)
@@ -322,8 +257,8 @@ static void MX_TIM2_Init(void)
     Error_Handler();
   }
 
-  sConfigOC.OCMode = TIM_OCMODE_PWM1;
-  sConfigOC.Pulse = 5;                       /* 5us step pulse */
+  sConfigOC.OCMode     = TIM_OCMODE_PWM1;
+  sConfigOC.Pulse      = 5;                   /* 5 µs step pulse           */
   sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
   sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
 
@@ -338,30 +273,29 @@ static void MX_TIM2_Init(void)
 
 #ifndef USE_ABSOLUTE_ENCODER
 /**
-  * @brief TIM3 Initialization Function
-  * @param None
+  * @brief TIM3 Initialization — quadrature encoder on PB4/PB5
   * @retval None
   */
 static void MX_TIM3_Init(void)
 {
   TIM_Encoder_InitTypeDef sConfig = {0};
 
-  htim3.Instance = TIM3;
-  htim3.Init.Prescaler = 0;
-  htim3.Init.CounterMode = TIM_COUNTERMODE_UP;
-  htim3.Init.Period = 65535;
-  htim3.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim3.Instance               = TIM3;
+  htim3.Init.Prescaler         = 0;
+  htim3.Init.CounterMode       = TIM_COUNTERMODE_UP;
+  htim3.Init.Period            = 65535;
+  htim3.Init.ClockDivision     = TIM_CLOCKDIVISION_DIV1;
   htim3.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
 
-  sConfig.EncoderMode = TIM_ENCODERMODE_TI12;
-  sConfig.IC1Polarity = TIM_ICPOLARITY_RISING;
+  sConfig.EncoderMode  = TIM_ENCODERMODE_TI12;
+  sConfig.IC1Polarity  = TIM_ICPOLARITY_RISING;
   sConfig.IC1Selection = TIM_ICSELECTION_DIRECTTI;
   sConfig.IC1Prescaler = TIM_ICPSC_DIV1;
-  sConfig.IC1Filter = 0x06;
-  sConfig.IC2Polarity = TIM_ICPOLARITY_RISING;
+  sConfig.IC1Filter    = 0x06;
+  sConfig.IC2Polarity  = TIM_ICPOLARITY_RISING;
   sConfig.IC2Selection = TIM_ICSELECTION_DIRECTTI;
   sConfig.IC2Prescaler = TIM_ICPSC_DIV1;
-  sConfig.IC2Filter = 0x06;
+  sConfig.IC2Filter    = 0x06;
 
   if (HAL_TIM_Encoder_Init(&htim3, &sConfig) != HAL_OK)
   {
@@ -373,8 +307,7 @@ static void MX_TIM3_Init(void)
 #endif
 
 /**
-  * @brief GPIO Initialization Function
-  * @param None
+  * @brief GPIO Initialization
   * @retval None
   */
 static void MX_GPIO_Init(void)
@@ -384,48 +317,46 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
-  /* PB1 DIR, PB2 ENA */
+  /* PB1 DIR (reset = CCW), PB2 ENA (set = disabled) */
   HAL_GPIO_WritePin(GPIOB, GPIO_PIN_1, GPIO_PIN_RESET);
   HAL_GPIO_WritePin(GPIOB, GPIO_PIN_2, GPIO_PIN_SET);
 
-  GPIO_InitStruct.Pin = GPIO_PIN_1 | GPIO_PIN_2;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Pin   = GPIO_PIN_1 | GPIO_PIN_2;
+  GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull  = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_MEDIUM;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
 #ifdef USE_ABSOLUTE_ENCODER
-  /* PB10 CS, PB11 CLK, PB12 DO */
-  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10, GPIO_PIN_SET);   /* CS  idle HIGH */
-  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_11, GPIO_PIN_SET);   /* CLK idle HIGH */
+  /* PB10 CS (idle HIGH), PB11 CLK (idle HIGH), PB12 DO (input) */
+  HAL_GPIO_WritePin(GPIOB, GPIO_PIN_10 | GPIO_PIN_11, GPIO_PIN_SET);
 
-  GPIO_InitStruct.Pin = GPIO_PIN_10 | GPIO_PIN_11;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Pin   = GPIO_PIN_10 | GPIO_PIN_11;
+  GPIO_InitStruct.Mode  = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull  = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
-  GPIO_InitStruct.Pin = GPIO_PIN_12;
+  GPIO_InitStruct.Pin  = GPIO_PIN_12;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 #else
-  /* PB4 TIM3_CH1, PB5 TIM3_CH2 */
-  GPIO_InitStruct.Pin = GPIO_PIN_4 | GPIO_PIN_5;
-  GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-  GPIO_InitStruct.Pull = GPIO_PULLUP;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+  /* PB4 TIM3_CH1, PB5 TIM3_CH2 — quadrature encoder inputs */
+  GPIO_InitStruct.Pin       = GPIO_PIN_4 | GPIO_PIN_5;
+  GPIO_InitStruct.Mode      = GPIO_MODE_AF_PP;
+  GPIO_InitStruct.Pull      = GPIO_PULLUP;
+  GPIO_InitStruct.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
   GPIO_InitStruct.Alternate = GPIO_AF2_TIM3;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 #endif
 
-  /* SPI1 pins — PA4 NSS, PA5 SCK, PA6 MISO, PA7 MOSI (AF5) */
-  __HAL_RCC_GPIOA_CLK_ENABLE();
-  GPIO_InitStruct.Pin       = GPIO_PIN_4 | GPIO_PIN_5 | GPIO_PIN_6 | GPIO_PIN_7;
+  /* PA2 USART2_TX, PA3 USART2_RX (AF7) */
+  GPIO_InitStruct.Pin       = GPIO_PIN_2 | GPIO_PIN_3;
   GPIO_InitStruct.Mode      = GPIO_MODE_AF_PP;
   GPIO_InitStruct.Pull      = GPIO_PULLUP;
-  GPIO_InitStruct.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
-  GPIO_InitStruct.Alternate = GPIO_AF5_SPI1;
+  GPIO_InitStruct.Speed     = GPIO_SPEED_FREQ_MEDIUM;
+  GPIO_InitStruct.Alternate = GPIO_AF7_USART2;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 }
 
@@ -446,19 +377,9 @@ void HAL_TIM_MspPostInit(TIM_HandleTypeDef *htim)
 }
 
 /* IRQ handlers --------------------------------------------------------------*/
-void DMA2_Stream0_IRQHandler(void)
+void USART2_IRQHandler(void)
 {
-  HAL_DMA_IRQHandler(&s_dma_spi1_rx);
-}
-
-void DMA2_Stream3_IRQHandler(void)
-{
-  HAL_DMA_IRQHandler(&s_dma_spi1_tx);
-}
-
-void SPI1_IRQHandler(void)
-{
-  HAL_SPI_IRQHandler(&hspi1);
+  HAL_UART_IRQHandler(&huart2);
 }
 
 void TIM2_IRQHandler(void)
@@ -490,17 +411,17 @@ void MPU_Config(void)
 
   HAL_MPU_Disable();
 
-  MPU_InitStruct.Enable = MPU_REGION_ENABLE;
-  MPU_InitStruct.Number = MPU_REGION_NUMBER0;
-  MPU_InitStruct.BaseAddress = 0x0;
-  MPU_InitStruct.Size = MPU_REGION_SIZE_4GB;
+  MPU_InitStruct.Enable           = MPU_REGION_ENABLE;
+  MPU_InitStruct.Number           = MPU_REGION_NUMBER0;
+  MPU_InitStruct.BaseAddress      = 0x0;
+  MPU_InitStruct.Size             = MPU_REGION_SIZE_4GB;
   MPU_InitStruct.SubRegionDisable = 0x87;
-  MPU_InitStruct.TypeExtField = MPU_TEX_LEVEL0;
+  MPU_InitStruct.TypeExtField     = MPU_TEX_LEVEL0;
   MPU_InitStruct.AccessPermission = MPU_REGION_NO_ACCESS;
-  MPU_InitStruct.DisableExec = MPU_INSTRUCTION_ACCESS_DISABLE;
-  MPU_InitStruct.IsShareable = MPU_ACCESS_SHAREABLE;
-  MPU_InitStruct.IsCacheable = MPU_ACCESS_NOT_CACHEABLE;
-  MPU_InitStruct.IsBufferable = MPU_ACCESS_NOT_BUFFERABLE;
+  MPU_InitStruct.DisableExec      = MPU_INSTRUCTION_ACCESS_DISABLE;
+  MPU_InitStruct.IsShareable      = MPU_ACCESS_SHAREABLE;
+  MPU_InitStruct.IsCacheable      = MPU_ACCESS_NOT_CACHEABLE;
+  MPU_InitStruct.IsBufferable     = MPU_ACCESS_NOT_BUFFERABLE;
   HAL_MPU_ConfigRegion(&MPU_InitStruct);
 
   HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);

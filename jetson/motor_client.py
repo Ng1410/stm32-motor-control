@@ -1,7 +1,7 @@
 """
 motor_client.py — High-level motor API for Jetson
 
-Wraps SpiDriver + packet encoding into a clean motor interface.
+Wraps UartDriver + packet encoding into a clean motor interface.
 All positions are in output-shaft degrees unless noted (uses gear ratio).
 
 Gear ratio: 1:15 cycloidal reducer
@@ -16,7 +16,7 @@ from packets import (
     Cmd, Flag, Status, Err, SysFlag,
     build_command, parse_response, Response, crc8,
 )
-from spi_master import SpiDriver
+from uart_master import UartDriver
 
 log = logging.getLogger(__name__)
 
@@ -42,8 +42,8 @@ def _steps_per_sec2(deg_s2: float) -> int:
 
 
 class MotorClient:
-    def __init__(self, bus: int = 0, device: int = 0, speed_hz: int = 500_000):
-        self._spi = SpiDriver(bus, device, speed_hz)
+    def __init__(self, port: str = "/dev/ttyTHS0", baudrate: int = 115200):
+        self._spi = UartDriver(port, baudrate)
         self._last_response: Optional[Response] = None
         self._lock = threading.Lock()
 
@@ -64,7 +64,7 @@ class MotorClient:
                 log.warning("CRC fail attempt %d/%d  raw=%s  rsp.crc_ok=%s  raw_crc_ok=%s",
                             attempt + 1, MAX_RETRIES, raw.hex(), rsp.crc_ok, raw_crc_ok)
                 time.sleep(0.15)
-            raise IOError("SPI transfer failed after retries (CRC error)")
+            raise IOError("UART transfer failed after retries (CRC error)")
 
     # ── Motor lifecycle ────────────────────────────────────────────────────
     def enable(self) -> Response:
@@ -241,7 +241,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
 
-    with MotorClient() as m:
+    with MotorClient("/dev/ttyTHS0") as m:
         print("Enabling motor...")
         print(m.enable())
 

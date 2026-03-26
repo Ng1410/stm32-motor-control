@@ -33,7 +33,7 @@ LDFLAGS = $(CPU) -TSTM32H750VBT6_FLASH.ld \
 APP_SRC = Core/Src/main.c \
           Core/Src/motor.c \
           Core/Src/encoder.c \
-          Core/Src/spi_slave.c \
+          Core/Src/uart_comm.c \
           Core/Src/packets.c \
           Core/Src/calibration.c \
           Core/Src/control_loop.c \
@@ -53,8 +53,8 @@ HAL_C   = $(HAL_SRC)/stm32h7xx_hal.c \
           $(HAL_SRC)/stm32h7xx_hal_pwr_ex.c \
           $(HAL_SRC)/stm32h7xx_hal_rcc.c \
           $(HAL_SRC)/stm32h7xx_hal_rcc_ex.c \
-          $(HAL_SRC)/stm32h7xx_hal_spi.c \
-          $(HAL_SRC)/stm32h7xx_hal_spi_ex.c \
+          $(HAL_SRC)/stm32h7xx_hal_uart.c \
+          $(HAL_SRC)/stm32h7xx_hal_uart_ex.c \
           $(HAL_SRC)/stm32h7xx_hal_tim.c \
           $(HAL_SRC)/stm32h7xx_hal_tim_ex.c
 

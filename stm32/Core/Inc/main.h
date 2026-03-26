@@ -6,7 +6,7 @@
  *
  * Pin assignments (must match main.c MX_GPIO_Init and your wiring):
  *
- *   PA0  TIM2_CH1  → TB6600 STEP  (move wire from PB0 → PA0 vs original code)
+ *   PA0  TIM2_CH1  → TB6600 STEP
  *   PB1  GPIO out  → TB6600 DIR
  *   PB2  GPIO out  → TB6600 ENA   (active LOW)
  *   PB4  TIM3_CH1  → Encoder A    (quadrature, if used)
@@ -14,10 +14,9 @@
  *   PB10 GPIO out  → Abs-enc CS   (if USE_ABSOLUTE_ENCODER)
  *   PB11 GPIO out  → Abs-enc CLK
  *   PB12 GPIO in   → Abs-enc DO
- *   PA4  SPI1_NSS  ← Jetson CS
- *   PA5  SPI1_SCK  ← Jetson SCK
- *   PA6  SPI1_MISO → Jetson MISO
- *   PA7  SPI1_MOSI ← Jetson MOSI
+ *   PA2  USART2_TX → Jetson pin 10 (RX)
+ *   PA3  USART2_RX ← Jetson pin  8 (TX)
+ *   GND            ← Jetson GND
  */
 
 #pragma once
@@ -32,7 +31,7 @@
 #include "stm32h7xx_hal_tim.h"
 
 /* ── Peripheral handles (defined in main.c, extern everywhere else) ─── */
-extern SPI_HandleTypeDef  hspi1;
+extern UART_HandleTypeDef huart2;
 extern TIM_HandleTypeDef  htim2;
 #ifndef USE_ABSOLUTE_ENCODER
 extern TIM_HandleTypeDef  htim3;

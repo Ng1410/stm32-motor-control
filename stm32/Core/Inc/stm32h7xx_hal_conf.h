@@ -9,7 +9,7 @@
  * set before types are available and TIM/IWDG types are lost.
  *
  * Used modules in this project:
- *   GPIO, DMA, CORTEX, EXTI, FLASH, PWR, RCC, SPI, TIM
+ *   GPIO, CORTEX, EXTI, FLASH, PWR, RCC, UART, TIM
  *
  * DO NOT add #include lines here — CubeMX will regenerate this file.
  * Sub-header includes belong in main.h (after stm32h7xx_hal.h).
@@ -33,7 +33,7 @@ extern "C" {
 /* HAL_IWDG_MODULE_ENABLED — disabled, stm32h7xx_hal_iwdg.h not in project */
 #define HAL_PWR_MODULE_ENABLED
 #define HAL_RCC_MODULE_ENABLED
-#define HAL_SPI_MODULE_ENABLED
+#define HAL_UART_MODULE_ENABLED
 #define HAL_TIM_MODULE_ENABLED
 
 /* ── Oscillator / VDD values ────────────────────────────────────────────── */
@@ -71,7 +71,6 @@ extern "C" {
 /* ── Misc ────────────────────────────────────────────────────────────────── */
 #define USE_RTOS              0
 #define USE_SD_TRANSCEIVER    0U
-#define USE_SPI_CRC           0U
 
 /* ── Ethernet PHY (unused, kept to avoid compile errors in HAL) ─────────── */
 #define ETH_TX_DESC_CNT       4U
@@ -109,9 +108,9 @@ extern "C" {
   #include "stm32h7xx_hal_pwr.h"
   #include "stm32h7xx_hal_pwr_ex.h"
 #endif
-#ifdef HAL_SPI_MODULE_ENABLED
-  #include "stm32h7xx_hal_spi.h"
-  #include "stm32h7xx_hal_spi_ex.h"
+#ifdef HAL_UART_MODULE_ENABLED
+  #include "stm32h7xx_hal_uart.h"
+  #include "stm32h7xx_hal_uart_ex.h"
 #endif
 #ifdef HAL_TIM_MODULE_ENABLED
   #include "stm32h7xx_hal_tim.h"

@@ -5,8 +5,8 @@
  *   ┌──────────────────┬──────────────┬────────────────────────────────┐
  *   │ Fault            │ Source       │ Detection                      │
  *   ├──────────────────┼──────────────┼────────────────────────────────┤
- *   │ SPI_TIMEOUT      │ spi_slave    │ MsSinceLastFrame > 2000        │
- *   │ SPI_CRC          │ spi_slave    │ consecutive CRC errors > max   │
+ *   │ COMM_TIMEOUT     │ uart_comm    │ MsSinceLastFrame > 2000        │
+ *   │ COMM_CRC         │ uart_comm    │ consecutive CRC errors > max   │
  *   │ ENCODER_STUCK    │ control_loop │ CTRL_FAULT + stall             │
  *   │ ENCODER_JUMP     │ encoder      │ Δenc >> expected from steps    │
  *   │ MOTOR_STALL      │ control_loop │ CTRL_FAULT after correction    │
@@ -37,8 +37,8 @@
 
 /* ── Fault codes (bitmask) ────────────────────────────────────────────── */
 #define FAULT_NONE             0x0000u
-#define FAULT_SPI_TIMEOUT      (1u <<  0)
-#define FAULT_SPI_CRC          (1u <<  1)
+#define FAULT_COMM_TIMEOUT     (1u <<  0)
+#define FAULT_COMM_CRC         (1u <<  1)
 #define FAULT_ENCODER_STUCK    (1u <<  2)
 #define FAULT_ENCODER_JUMP     (1u <<  3)
 #define FAULT_MOTOR_STALL      (1u <<  4)
@@ -88,7 +88,7 @@ extern FaultMgr_t fm;
 /* ── API ──────────────────────────────────────────────────────────────── */
 void             FaultMgr_Init(void);
 void             FaultMgr_Tick(void);          /* call from main loop      */
-void             FaultMgr_OnSpiFrame(uint8_t crc_ok);
+void             FaultMgr_OnFrame(uint8_t crc_ok);
 void             FaultMgr_SafeReset(void);     /* handle CMD_SAFE_RESET    */
 void             FaultMgr_ClearHistory(void);  /* handle CMD_CLEAR_FAULTS  */
 FaultSeverity_t  FaultMgr_Severity(uint16_t fault_bits);

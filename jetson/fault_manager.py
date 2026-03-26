@@ -30,8 +30,8 @@ log = logging.getLogger(__name__)
 
 # ── Fault bit names (mirrors fault_manager.h) ────────────────────────────────
 FAULT_BITS = {
-    0x0001: "SPI_TIMEOUT",
-    0x0002: "SPI_CRC",
+    0x0001: "COMM_TIMEOUT",
+    0x0002: "COMM_CRC",
     0x0004: "ENCODER_STUCK",
     0x0008: "ENCODER_JUMP",
     0x0010: "MOTOR_STALL",
@@ -388,8 +388,8 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).parent))
 
     parser = argparse.ArgumentParser(description="Query STM32 fault history")
-    parser.add_argument("--bus",    type=int, default=0)
-    parser.add_argument("--device", type=int, default=0)
+    parser.add_argument("--port",    type=str, default="/dev/ttyTHS0")
+    parser.add_argument("--baudrate", type=int, default=115200)
     parser.add_argument("--clear",  action="store_true",
                         help="Clear fault history after querying")
     parser.add_argument("--monitor", type=float, metavar="SECONDS", default=0,
@@ -401,7 +401,7 @@ if __name__ == "__main__":
 
     from motor_client import MotorClient
 
-    with MotorClient(args.bus, args.device) as mc:
+    with MotorClient(args.port, args.baudrate) as mc:
         fm = FaultManager(mc)
 
         print("\n── STM32 persistent fault history ──")

@@ -1,20 +1,19 @@
 /**
- * packets.h — SPI packet definitions (shared between STM32 and Jetson)
+ * packets.h — UART packet definitions (shared between STM32 and Jetson)
  *
- * Packet size: 16 bytes in both directions (full-duplex SPI).
+ * Packet size: 16 bytes in each direction (request/response over UART).
  * Byte order:  little-endian (native ARM + x86).
  *
  * Flow:
- *   Jetson asserts NSS → clocks 16 bytes out (command) + reads 16 bytes (response)
- *   STM32 receives command, prepares response for the NEXT transfer
- *   → 1-frame latency on response (acceptable for motor control)
+ *   Jetson sends PACKET_SIZE bytes (command)
+ *   STM32 receives, processes, replies PACKET_SIZE bytes (response)
  */
 
 #pragma once
 #include <stdint.h>
 
 /* ── Framing ──────────────────────────────────────────────────────────── */
-#define SPI_PACKET_SIZE     16u
+#define PACKET_SIZE         16u
 #define CMD_START_BYTE      0xAAu
 #define RSP_START_BYTE      0x55u
 
@@ -117,8 +116,8 @@ typedef struct __attribute__((packed)) {
 } ResponsePacket_t;            /* 1+1+4+2+1+4+1+1+1 = 16 bytes          */
 
 /* static assert — catches accidental padding */
-_Static_assert(sizeof(CommandPacket_t)  == SPI_PACKET_SIZE, "CommandPacket size mismatch");
-_Static_assert(sizeof(ResponsePacket_t) == SPI_PACKET_SIZE, "ResponsePacket size mismatch");
+_Static_assert(sizeof(CommandPacket_t)  == PACKET_SIZE, "CommandPacket size mismatch");
+_Static_assert(sizeof(ResponsePacket_t) == PACKET_SIZE, "ResponsePacket size mismatch");
 
 /* ── CRC-8 (poly 0x07, init 0x00) ────────────────────────────────────── */
 uint8_t crc8(const uint8_t *data, uint8_t len);

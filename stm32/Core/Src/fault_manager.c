@@ -8,7 +8,7 @@
 #include "encoder.h"
 #include "calibration.h"
 #include "control_loop.h"
-#include "spi_slave.h"
+#include "uart_comm.h"
 #include "packets.h"
 #include "main.h"       /* HAL_GPIO_ReadPin, HAL_GetTick                  */
 #include <string.h>
@@ -22,10 +22,10 @@ FaultSeverity_t FaultMgr_Severity(uint16_t bits)
         return SEV_CRITICAL;
 
     if (bits & (FAULT_MOTOR_STALL | FAULT_ENCODER_STUCK |
-                FAULT_SPI_TIMEOUT  | FAULT_LIMIT_VIOLATED))
+                FAULT_COMM_TIMEOUT | FAULT_LIMIT_VIOLATED))
         return SEV_ERROR;
 
-    if (bits & (FAULT_SPI_CRC | FAULT_LOW_VOLTAGE))
+    if (bits & (FAULT_COMM_CRC | FAULT_LOW_VOLTAGE))
         return SEV_WARNING;
 
     return SEV_NONE;
@@ -53,25 +53,25 @@ static void enter_critical(uint16_t fault)
     Persist_Save(RESET_FAULT);          /* snapshot position + calib      */
     Persist_RecordFault(fault);
     /* Do NOT stop refreshing IWDG — let main loop continue to run so     */
-    /* we can still respond to CMD_SAFE_RESET via SPI.                    */
+    /* we can still respond to CMD_SAFE_RESET via UART.                   */
 }
 
 /* ── Fault detection helpers ──────────────────────────────────────────── */
 
-static void check_spi(void)
+static void check_comm(void)
 {
-    uint32_t ms = SpiSlave_MsSinceLastFrame();
+    uint32_t ms = UartComm_MsSinceLastFrame();
 
-    /* Severe SPI silence (10× the motor watchdog period) */
+    /* Severe UART silence (10× the motor watchdog period) */
     if (ms > FM_SPI_CRITICAL_MS) {
-        if (!(fm.active_faults & FAULT_SPI_TIMEOUT))
-            enter_error(FAULT_SPI_TIMEOUT);
+        if (!(fm.active_faults & FAULT_COMM_TIMEOUT))
+            enter_error(FAULT_COMM_TIMEOUT);
     }
 
     /* Consecutive CRC errors */
     if (fm.crc_error_streak >= FM_MAX_CRC_ERRORS) {
-        if (!(fm.active_faults & FAULT_SPI_CRC))
-            enter_error(FAULT_SPI_CRC);
+        if (!(fm.active_faults & FAULT_COMM_CRC))
+            enter_error(FAULT_COMM_CRC);
     }
 }
 
@@ -159,19 +159,19 @@ void FaultMgr_Init(void)
     /* Detect warm-boot after watchdog reset (RCC reset flags) */
     if (__HAL_RCC_GET_FLAG(RCC_FLAG_IWDG1RST)) {
         Persist_Save(RESET_WATCHDOG);
-        fm.sticky_faults |= FAULT_SPI_TIMEOUT;  /* IWDG likely from SPI loss */
+        fm.sticky_faults |= FAULT_COMM_TIMEOUT;  /* IWDG likely from comm loss */
         __HAL_RCC_CLEAR_RESET_FLAGS();
     }
 }
 
-void FaultMgr_OnSpiFrame(uint8_t crc_ok)
+void FaultMgr_OnFrame(uint8_t crc_ok)
 {
     if (crc_ok) {
         fm.crc_error_streak = 0u;
 
-        /* First good frame after SPI timeout → clear that fault */
-        if (fm.active_faults & FAULT_SPI_TIMEOUT) {
-            fm.active_faults &= ~FAULT_SPI_TIMEOUT;
+        /* First good frame after comm timeout → clear that fault */
+        if (fm.active_faults & FAULT_COMM_TIMEOUT) {
+            fm.active_faults &= ~FAULT_COMM_TIMEOUT;
             if (fm.safe_state == SAFE_ERROR)
                 fm.safe_state = SAFE_NORMAL;
         }
@@ -189,7 +189,7 @@ void FaultMgr_Tick(void)
         return;
     }
 
-    check_spi();
+    check_comm();
     check_encoder();
     check_limits();
     check_overcurrent();

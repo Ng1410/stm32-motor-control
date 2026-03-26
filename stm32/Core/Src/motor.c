@@ -280,7 +280,7 @@ void Motor_FillResponse(ResponsePacket_t *rsp)
     rsp->sys_flags        = Calib_SysFlags(motor.current_position)
                           | ControlLoop_SysFlags()
                           | FaultMgr_SysFlag();
-    rsp->crc = crc8((const uint8_t *)rsp, SPI_PACKET_SIZE - 1u);
+    rsp->crc = crc8((const uint8_t *)rsp, PACKET_SIZE - 1u);
 }
 
 void Motor_FillCalibResponse(ResponsePacket_t *rsp)
@@ -292,7 +292,7 @@ void Motor_FillCalibResponse(ResponsePacket_t *rsp)
     rsp->error_flags      = motor.error_flags;
     rsp->extra            = calib.max_steps;   /* max in extra field     */
     rsp->sys_flags        = Calib_SysFlags(motor.current_position);
-    rsp->crc = crc8((const uint8_t *)rsp, SPI_PACKET_SIZE - 1u);
+    rsp->crc = crc8((const uint8_t *)rsp, PACKET_SIZE - 1u);
 }
 
 void Motor_FillFaultResponse(ResponsePacket_t *rsp)
@@ -306,7 +306,7 @@ void Motor_FillFaultResponse(ResponsePacket_t *rsp)
     rsp->sys_flags        = Calib_SysFlags(motor.current_position)
                           | ControlLoop_SysFlags()
                           | FaultMgr_SysFlag();
-    rsp->crc = crc8((const uint8_t *)rsp, SPI_PACKET_SIZE - 1u);
+    rsp->crc = crc8((const uint8_t *)rsp, PACKET_SIZE - 1u);
 }
 
 /* ── Step ISR — called from TIM2_IRQHandler ───────────────────────────── */
