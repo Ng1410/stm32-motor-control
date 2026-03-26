@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f0f13">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Motor Control</title>
+<style>
+/* ── Reset & base ──────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:      #0f0f13;
+  --card:    #1a1a24;
+  --border:  #2a2a38;
+  --accent:  #4f9cf9;
+  --green:   #2ecc71;
+  --red:     #e74c3c;
+  --orange:  #f39c12;
+  --gray:    #666;
+  --text:    #e8e8f0;
+  --sub:     #8888aa;
+  --radius:  12px;
+}
+html, body { height: 100%; background: var(--bg); color: var(--text);
+             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+body { display: flex; flex-direction: column; max-width: 480px;
+       margin: 0 auto; padding: 0 0 env(safe-area-inset-bottom); }
+
+/* ── Sticky top bar ────────────────────────────────────────────────────── */
+#topbar {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+#conn-dot { width: 10px; height: 10px; border-radius: 50%;
+            background: var(--gray); flex-shrink: 0; }
+#conn-dot.ok  { background: var(--green); box-shadow: 0 0 8px var(--green); }
+#conn-dot.err { background: var(--red);   box-shadow: 0 0 8px var(--red); }
+#motor-status {
+  font-size: 13px; font-weight: 600; letter-spacing: .06em;
+  padding: 3px 10px; border-radius: 20px; background: #2a2a38;
+}
+#motor-status.idle     { color: var(--green); }
+#motor-status.moving   { color: var(--accent); }
+#motor-status.disabled { color: var(--gray); }
+#motor-status.error    { color: var(--red); }
+#estop {
+  background: var(--red); color: #fff; border: none;
+  padding: 8px 14px; border-radius: 8px;
+  font-size: 14px; font-weight: 700; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#estop:active { opacity: .75; }
+
+/* ── Main content (scrollable) ─────────────────────────────────────────── */
+#content { flex: 1; overflow-y: auto; padding: 12px 12px 24px; }
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+.card { background: var(--card); border-radius: var(--radius);
+        border: 1px solid var(--border); margin-bottom: 10px; padding: 14px; }
+.card-title { font-size: 11px; font-weight: 600; letter-spacing: .1em;
+              color: var(--sub); text-transform: uppercase; margin-bottom: 10px; }
+
+/* ── Position display ──────────────────────────────────────────────────── */
+#pos-card { text-align: center; padding: 20px 14px; }
+#pos-deg { font-size: 52px; font-weight: 300; letter-spacing: -2px;
+           line-height: 1; font-variant-numeric: tabular-nums; }
+#pos-deg .unit { font-size: 26px; color: var(--sub); }
+#pos-sub { display: flex; justify-content: center; gap: 18px;
+           margin-top: 10px; font-size: 13px; color: var(--sub); }
+#pos-sub b { color: var(--text); }
+#pct-row { margin-top: 8px; font-size: 14px; color: var(--sub); }
+#pct-row b { color: var(--accent); font-size: 18px; }
+#speed-bar-wrap { margin-top: 12px; }
+#speed-bar-track { height: 4px; background: var(--border); border-radius: 2px; }
+#speed-bar-fill { height: 100%; border-radius: 2px; background: var(--accent);
+                  width: 0%; transition: width .15s; }
+#speed-label { font-size: 12px; color: var(--sub); text-align: right; margin-top: 4px; }
+
+/* ── Error banner ──────────────────────────────────────────────────────── */
+#error-banner { display: none; background: rgba(231,76,60,.15);
+                border: 1px solid var(--red); border-radius: 8px;
+                padding: 10px 14px; margin-bottom: 10px;
+                color: var(--red); font-size: 13px; }
+#error-banner.show { display: flex; align-items: center; gap: 10px; }
+#error-text { flex: 1; }
+#error-clear { background: none; border: 1px solid var(--red); color: var(--red);
+               border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+
+/* ── Jog grid ──────────────────────────────────────────────────────────── */
+.jog-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.jog-btn {
+  background: #1e2030; border: 1px solid var(--border); color: var(--text);
+  border-radius: 10px; padding: 14px 4px; font-size: 14px; font-weight: 600;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .1s;
+}
+.jog-btn:active, .jog-btn.pressed { background: #2a3050; border-color: var(--accent); }
+.jog-neg { color: #f97f6e; }
+.jog-pos { color: #6ef97f; }
+
+/* ── Move-to ───────────────────────────────────────────────────────────── */
+.row { display: flex; gap: 8px; align-items: center; }
+.row input[type=number] {
+  flex: 1; background: var(--bg); border: 1px solid var(--border);
+  color: var(--text); border-radius: 8px; padding: 12px 14px; font-size: 16px;
+  -webkit-appearance: none;
+}
+.row input[type=number]:focus { outline: none; border-color: var(--accent); }
+.btn {
+  background: var(--accent); color: #fff; border: none;
+  border-radius: 8px; padding: 12px 20px; font-size: 15px; font-weight: 600;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; white-space: nowrap;
+}
+.btn:active { opacity: .8; }
+.btn.secondary { background: var(--card); border: 1px solid var(--border); color: var(--text); }
+.btn.danger    { background: rgba(231,76,60,.2); border: 1px solid var(--red); color: var(--red); }
+.btn.success   { background: rgba(46,204,113,.15); border: 1px solid var(--green); color: var(--green); }
+.btn.sm        { padding: 8px 14px; font-size: 13px; }
+
+/* ── Sliders ───────────────────────────────────────────────────────────── */
+.slider-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.slider-row:last-child { margin-bottom: 0; }
+.slider-label { display: flex; justify-content: space-between; font-size: 13px; color: var(--sub); }
+.slider-label span { color: var(--text); font-weight: 600; }
+input[type=range] {
+  -webkit-appearance: none; width: 100%; height: 36px;
+  background: transparent; cursor: pointer;
+}
+input[type=range]::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px; background: var(--border); }
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 24px; height: 24px;
+  border-radius: 50%; background: var(--accent);
+  margin-top: -9px; box-shadow: 0 0 0 3px rgba(79,156,249,.3); }
+
+/* ── Button groups ─────────────────────────────────────────────────────── */
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-group .btn { flex: 1; min-width: 0; text-align: center; padding: 12px 8px; font-size: 14px; }
+.btn.active { background: rgba(79,156,249,.25); border-color: var(--accent); color: var(--accent); }
+
+/* ── Sys-flags pills ───────────────────────────────────────────────────── */
+#flags-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.flag-pill { font-size: 11px; padding: 2px 8px; border-radius: 20px;
+             background: var(--border); color: var(--sub); }
+.flag-pill.on   { background: rgba(79,156,249,.2);  color: var(--accent); }
+.flag-pill.warn { background: rgba(243,156,18,.2);  color: var(--orange); }
+.flag-pill.err  { background: rgba(231,76,60,.2);   color: var(--red); }
+
+/* ── Event log panel ───────────────────────────────────────────────────── */
+#event-log { font-size: 12px; font-family: monospace; }
+#event-log .ev-row {
+  display: flex; gap: 8px; align-items: center; padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+}
+#event-log .ev-row:last-child { border-bottom: none; }
+.ev-time { color: var(--sub); flex-shrink: 0; width: 56px; }
+.ev-cmd  { color: var(--accent); font-weight: 600; flex-shrink: 0; width: 100px; }
+.ev-ok   { color: var(--green); flex-shrink: 0; }
+.ev-fail { color: var(--red);   flex-shrink: 0; }
+.ev-msg  { color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Calibration (collapsed by default) ───────────────────────────────── */
+details { background: var(--card); border-radius: var(--radius);
+          border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px; }
+summary {
+  padding: 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+  list-style: none; display: flex; align-items: center; gap: 8px;
+  -webkit-tap-highlight-color: transparent; user-select: none;
+}
+summary::before { content: '▸'; font-size: 12px; color: var(--sub);
+                  transition: transform .2s; display: inline-block; }
+details[open] summary::before { transform: rotate(90deg); }
+.cal-body { padding: 0 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+.cal-row  { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cal-status { font-size: 12px; color: var(--sub); padding: 4px 0; }
+.cal-status .ok   { color: var(--green); }
+.cal-status .none { color: var(--gray); }
+</style>
+</head>
+<body>
+
+<!-- ── Sticky top bar ───────────────────────────────────────────────────── -->
+<div id="topbar">
+  <div style="display:flex;align-items:center;gap:8px">
+    <div id="conn-dot"></div>
+    <span id="motor-status" class="disabled">OFFLINE</span>
+  </div>
+  <div id="flags-row">
+    <span class="flag-pill" id="f-cal">CAL</span>
+    <span class="flag-pill" id="f-bnd">BND</span>
+    <span class="flag-pill" id="f-ctrl">CTRL</span>
+    <span class="flag-pill" id="f-busy">BUSY</span>
+    <span class="flag-pill" id="f-safe">SAFE</span>
+  </div>
+  <button id="estop" onclick="cmd('estop')">■ STOP</button>
+</div>
+
+<div id="content">
+
+  <!-- ── Error banner ─────────────────────────────────────────────────── -->
+  <div id="error-banner">
+    <span id="error-text"></span>
+    <button id="error-clear" onclick="clearFault()">Clear</button>
+  </div>
+
+  <!-- ── Position ─────────────────────────────────────────────────────── -->
+  <div class="card" id="pos-card">
+    <div id="pos-deg"><span id="pos-val">---</span><span class="unit">°</span></div>
+    <div id="pos-sub">
+      <span>enc <b id="enc-val">---</b></span>
+      <span>steps <b id="steps-val">---</b></span>
+    </div>
+    <div id="pct-row" style="display:none">
+      Position: <b id="pct-val">--</b><span style="font-size:13px;color:var(--sub)"> %</span>
+    </div>
+    <div id="speed-bar-wrap">
+      <div id="speed-bar-track"><div id="speed-bar-fill"></div></div>
+      <div id="speed-label">0 steps/s</div>
+    </div>
+  </div>
+
+  <!-- ── Motor enable / disable ────────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-title">Motor</div>
+    <div class="btn-group">
+      <button class="btn success" onclick="cmd('enable')">Enable</button>
+      <button class="btn danger"  onclick="cmd('disable')">Disable</button>
+      <button class="btn secondary" onclick="cmd('stop')">Decel stop</button>
+      <button class="btn secondary sm" onclick="refreshStatus()">↻ Refresh</button>
+    </div>
+  </div>
+
+  <!-- ── Jog ──────────────────────────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-title">Jog (relative move)</div>
+    <div class="jog-grid">
+      <button class="jog-btn jog-neg" onclick="jog(-90)">−90°</button>
+      <button class="jog-btn jog-neg" onclick="jog(-10)">−10°</button>
+      <button class="jog-btn jog-neg" onclick="jog(-1)">−1°</button>
+      <button class="jog-btn jog-neg" onclick="jog(-0.1)">−0.1°</button>
+      <button class="jog-btn jog-pos" onclick="jog(0.1)">+0.1°</button>
+      <button class="jog-btn jog-pos" onclick="jog(1)">+1°</button>
+      <button class="jog-btn jog-pos" onclick="jog(10)">+10°</button>
+      <button class="jog-btn jog-pos" onclick="jog(90)">+90°</button>
+    </div>
+  </div>
+
+  <!-- ── Move to ──────────────────────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-title">Move to absolute position</div>
+    <div class="row">
+      <input type="number" id="target-deg" placeholder="degrees" step="0.1">
+      <button class="btn" onclick="moveTo()">Go</button>
+      <button class="btn secondary" onclick="cmd('sync')">Zero here</button>
+    </div>
+  </div>
+
+  <!-- ── Speed / Accel sliders ─────────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-title">Motion parameters</div>
+    <div class="slider-row">
+      <div class="slider-label">Speed <span><span id="speed-display">30</span> °/s</span></div>
+      <input type="range" id="speed-slider" min="1" max="90" value="30"
+             oninput="document.getElementById('speed-display').textContent=this.value">
+    </div>
+    <div class="slider-row">
+      <div class="slider-label">Acceleration <span><span id="accel-display">60</span> °/s²</span></div>
+      <input type="range" id="accel-slider" min="5" max="360" value="60"
+             oninput="document.getElementById('accel-display').textContent=this.value">
+    </div>
+  </div>
+
+  <!-- ── Event log ─────────────────────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>Event log</span>
+      <button class="btn secondary sm" onclick="clearLog()">Clear</button>
+    </div>
+    <div id="event-log">
+      <div class="ev-row">
+        <span class="ev-time">--:--:--</span>
+        <span class="ev-cmd">—</span>
+        <span class="ev-msg">Waiting for events...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Calibration & advanced (collapsed) ────────────────────────────── -->
+  <details>
+    <summary>⊞ Calibration &amp; Control Loop</summary>
+    <div class="cal-body">
+
+      <div class="cal-status">
+        Calibration: <span id="cal-status-text" class="none">not calibrated</span> ·
+        Mode: <span id="mode-text">manual</span>
+      </div>
+
+      <div class="cal-row">
+        <button class="btn secondary" onclick="cmd('save_min')">Save MIN here</button>
+        <button class="btn secondary" onclick="cmd('save_max')">Save MAX here</button>
+      </div>
+
+      <div class="cal-row">
+        <button class="btn secondary" id="btn-manual"  onclick="setMode('manual')">Manual mode</button>
+        <button class="btn secondary" id="btn-bounded" onclick="setMode('bounded')">Bounded mode</button>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:4px 0">
+
+      <div class="cal-status">Closed-loop control</div>
+      <div class="cal-row">
+        <button class="btn secondary" id="btn-ctrl-on"  onclick="ctrlEnable(1)">Ctrl ON</button>
+        <button class="btn secondary" id="btn-ctrl-off" onclick="ctrlEnable(0)">Ctrl OFF</button>
+      </div>
+      <button class="btn danger" onclick="clearFault()" style="width:100%">
+        Clear ctrl fault
+      </button>
+      <button class="btn danger" onclick="safeReset()" style="width:100%;margin-top:6px">
+        Safe reset (fault mgr)
+      </button>
+
+    </div>
+  </details>
+
+</div><!-- #content -->
+
+<script>
+// ── Config ──────────────────────────────────────────────────────────────────
+const WS_URL  = `ws://${location.host}/ws`;
+const API_URL = `http://${location.host}/api/command`;
+const STA_URL = `http://${location.host}/api/status`;
+const MAX_SPEED = 4000;   // steps/s — for speed bar scaling
+const MAX_LOG   = 20;     // event log entries to keep
+
+// ── Status / SysFlag constants (mirror packets.py) ──────────────────────────
+const S  = { IDLE:0x00, ACCEL:0x01, CONST:0x02, DECEL:0x03,
+             STOPPING:0x04, DISABLED:0x10, ERROR:0x80 };
+const SF = { CAL:1, BND:2, AT_MIN:4, AT_MAX:8, CTRL:16, BUSY:32, FAULT:64, SAFE:128 };
+const ERR = { CRC:1, WDG:2, OVR:4, INV:8, STALL:0x10, LIMIT:0x20,
+              ENC_JUMP:0x40, OC:0x80 };
+const STATUS_NAMES = {
+  0x00:'IDLE', 0x01:'ACCEL', 0x02:'CONST', 0x03:'DECEL',
+  0x04:'STOPPING', 0x10:'DISABLED', 0x80:'ERROR',
+};
+
+// ── App state ───────────────────────────────────────────────────────────────
+let ws = null, wsRetry = 500;
+let lastErrorFlags = -1;
+let logEntries = [];   // [{time, cmd, ok, msg}]
+
+// ── WebSocket ───────────────────────────────────────────────────────────────
+function connect() {
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    wsRetry = 500;
+    document.getElementById('conn-dot').className = 'ok';
+  };
+
+  ws.onmessage = (e) => {
+    try {
+      const d = JSON.parse(e.data);
+      if (d.type === 'telemetry') updateUI(d);
+      if (d.type === 'error')    showError(d.msg);
+    } catch (_) {}
+  };
+
+  ws.onclose = ws.onerror = () => {
+    document.getElementById('conn-dot').className = 'err';
+    setStatus('OFFLINE', 'disabled');
+    setTimeout(connect, wsRetry = Math.min(wsRetry * 1.5, 10000));
+  };
+}
+
+// ── UI update ───────────────────────────────────────────────────────────────
+function updateUI(d) {
+  // Position (from motor steps → degrees)
+  document.getElementById('pos-val').textContent   = (d.pos_deg ?? 0).toFixed(2);
+  document.getElementById('enc-val').textContent   = d.encoder ?? '---';
+  document.getElementById('steps-val').textContent = d.pos_steps ?? '---';
+
+  // Percent position (only visible when calibrated)
+  const pctRow = document.getElementById('pct-row');
+  if (d.pos_pct != null) {
+    pctRow.style.display = 'block';
+    document.getElementById('pct-val').textContent = d.pos_pct.toFixed(1);
+  } else {
+    pctRow.style.display = 'none';
+  }
+
+  // Speed bar
+  const spd = d.speed ?? 0;
+  const pct = Math.min(100, (spd / MAX_SPEED) * 100);
+  document.getElementById('speed-bar-fill').style.width = pct + '%';
+  document.getElementById('speed-label').textContent = spd + ' steps/s';
+
+  // Status badge
+  const name = d.status_name || STATUS_NAMES[d.status] || '?';
+  let cls = 'disabled';
+  if      (d.status === S.IDLE)     cls = 'idle';
+  else if (d.status === S.DISABLED) cls = 'disabled';
+  else if (d.status === S.ERROR)    cls = 'error';
+  else                              cls = 'moving';
+  setStatus(name, cls);
+
+  // Sys-flag pills
+  const sf = d.sys_flags ?? 0;
+  setFlag('f-cal',  sf & SF.CAL,   'on');
+  setFlag('f-bnd',  sf & SF.BND,   'on');
+  setFlag('f-ctrl', sf & SF.CTRL,  'on');
+  setFlag('f-busy', sf & SF.BUSY,  'warn');
+  setFlag('f-safe', sf & SF.SAFE,  'err');
+
+  // Calibration status text
+  document.getElementById('mode-text').textContent =
+    (sf & SF.BND) ? 'bounded' : 'manual';
+  const calEl = document.getElementById('cal-status-text');
+  calEl.className = (sf & SF.CAL) ? 'ok' : 'none';
+  calEl.textContent = (sf & SF.CAL) ? 'calibrated ✓' : 'not calibrated';
+
+  // Error banner
+  const ef = d.error_flags ?? 0;
+  const hasErr = ef !== 0 || (sf & SF.FAULT) || (sf & SF.SAFE);
+  if (hasErr) {
+    const msgs = [];
+    if (ef & ERR.CRC)       msgs.push('CRC error');
+    if (ef & ERR.WDG)       msgs.push('Watchdog');
+    if (ef & ERR.STALL)     msgs.push('Stall');
+    if (ef & ERR.LIMIT)     msgs.push('Limit exceeded');
+    if (ef & ERR.ENC_JUMP)  msgs.push('Encoder jump');
+    if (ef & ERR.OC)        msgs.push('Overcurrent');
+    if (sf  & SF.FAULT)     msgs.push('Control loop fault');
+    if (sf  & SF.SAFE)      msgs.push('SAFE STATE — use Safe Reset');
+    if (d.demo)             msgs.push('Offline / demo mode');
+    showError(msgs.join(' · '));
+  } else if (lastErrorFlags !== 0) {
+    hideError();
+  }
+  lastErrorFlags = ef;
+
+  // Server-side last event
+  if (d.last_event && d.last_event.cmd && d.last_event.cmd !== '—') {
+    const ev = d.last_event;
+    // Only add if it's a new event (different timestamp from last entry)
+    if (!logEntries.length || Math.abs(logEntries[0].ts - ev.ts) > 0.05) {
+      pushLog(ev.ts, ev.cmd, ev.ok, ev.msg);
+    }
+  }
+}
+
+function setStatus(name, cls) {
+  const el = document.getElementById('motor-status');
+  el.textContent = name;
+  el.className   = cls;
+}
+
+function setFlag(id, active, activeClass) {
+  document.getElementById(id).className =
+    'flag-pill' + (active ? ' ' + activeClass : '');
+}
+
+// ── Error banner ─────────────────────────────────────────────────────────────
+function showError(msg) {
+  document.getElementById('error-text').textContent = msg;
+  document.getElementById('error-banner').className = 'show';
+}
+function hideError() {
+  document.getElementById('error-banner').className = '';
+}
+
+// ── Event log ────────────────────────────────────────────────────────────────
+function pushLog(tsNum, cmdName, ok, msg) {
+  const t = new Date(tsNum * 1000);
+  const timeStr = t.toTimeString().slice(0, 8);
+  logEntries.unshift({ ts: tsNum, time: timeStr, cmd: cmdName, ok, msg: msg || '' });
+  if (logEntries.length > MAX_LOG) logEntries.length = MAX_LOG;
+  renderLog();
+}
+
+function renderLog() {
+  const el = document.getElementById('event-log');
+  el.innerHTML = logEntries.map(e => `
+    <div class="ev-row">
+      <span class="ev-time">${e.time}</span>
+      <span class="ev-cmd">${e.cmd}</span>
+      <span class="${e.ok === true ? 'ev-ok' : e.ok === false ? 'ev-fail' : ''}">${
+        e.ok === true ? '✓' : e.ok === false ? '✗' : ''}</span>
+      <span class="ev-msg">${e.msg}</span>
+    </div>`).join('');
+}
+
+function clearLog() {
+  logEntries = [];
+  renderLog();
+  document.getElementById('event-log').innerHTML =
+    '<div class="ev-row"><span class="ev-msg" style="color:var(--sub)">Log cleared</span></div>';
+}
+
+// ── API commands ─────────────────────────────────────────────────────────────
+async function cmd(command, extra = {}) {
+  const speed = +document.getElementById('speed-slider').value;
+  const accel = +document.getElementById('accel-slider').value;
+  const body  = { cmd: command, speed, accel, ...extra };
+
+  // Optimistic log entry
+  const tNow = Date.now() / 1000;
+  pushLog(tNow, command, null, 'sending…');
+
+  try {
+    const r = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    if (j.ok) {
+      // Update last log entry with result
+      if (logEntries.length) {
+        logEntries[0].ok  = true;
+        logEntries[0].msg = j.status_name
+          ? `status=${j.status_name} err=0x${(j.error_flags||0).toString(16).padStart(2,'0')}`
+          : 'ok';
+        renderLog();
+      }
+    } else {
+      if (logEntries.length) {
+        logEntries[0].ok  = false;
+        logEntries[0].msg = j.error || 'Command failed';
+        renderLog();
+      }
+      showError(j.error || 'Command failed');
+    }
+  } catch (e) {
+    if (logEntries.length) {
+      logEntries[0].ok  = false;
+      logEntries[0].msg = 'Network: ' + e.message;
+      renderLog();
+    }
+    showError('Network error: ' + e.message);
+  }
+}
+
+async function refreshStatus() {
+  try {
+    const r = await fetch(STA_URL);
+    const d = await r.json();
+    updateUI({ type: 'telemetry', ...d });
+    pushLog(Date.now()/1000, 'refresh', true,
+      `status=${d.status_name || '?'} enc=${d.encoder}`);
+  } catch (e) {
+    showError('Refresh failed: ' + e.message);
+  }
+}
+
+function jog(deg)   { cmd('move_rel', { deg }); }
+function moveTo()   {
+  const val = parseFloat(document.getElementById('target-deg').value);
+  if (isNaN(val)) return;
+  cmd('move_abs', { deg: val });
+}
+
+function setMode(mode) {
+  cmd('set_mode', { mode });
+  document.getElementById('btn-manual').className  =
+    'btn secondary' + (mode === 'manual'  ? ' active' : '');
+  document.getElementById('btn-bounded').className =
+    'btn secondary' + (mode === 'bounded' ? ' active' : '');
+}
+function ctrlEnable(val) {
+  cmd('ctrl_enable', { value: val });
+  document.getElementById('btn-ctrl-on').className  =
+    'btn secondary' + (val  ? ' active' : '');
+  document.getElementById('btn-ctrl-off').className =
+    'btn secondary' + (!val ? ' active' : '');
+}
+function clearFault() { cmd('ctrl_clear'); hideError(); }
+function safeReset()  { cmd('safe_reset'); hideError(); }
+
+// ── Enter on target input ────────────────────────────────────────────────────
+document.getElementById('target-deg')
+        .addEventListener('keydown', e => { if (e.key === 'Enter') moveTo(); });
+
+// ── Start ────────────────────────────────────────────────────────────────────
+connect();
+</script>
+</body>
+</html>

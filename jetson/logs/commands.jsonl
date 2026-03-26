@@ -1,0 +1,140 @@
+{"ts": 1774394117.4515, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 16.37}
+{"ts": 1774394533.6539, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.68}
+{"ts": 1774394536.345, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 4.26}
+{"ts": 1774394537.3302, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 4.72}
+{"ts": 1774394541.6942, "cmd": "move_abs", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 10.25}
+{"ts": 1774394542.2789, "cmd": "sync", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 9.48}
+{"ts": 1774394542.9526, "cmd": "move_abs", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 9.03}
+{"ts": 1774395005.608, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 7.92}
+{"ts": 1774395009.1062, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 7.49}
+{"ts": 1774395012.7536, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.76}
+{"ts": 1774395016.0172, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 7.88}
+{"ts": 1774395019.9461, "cmd": "move_abs", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.02}
+{"ts": 1774395021.2779, "cmd": "sync", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.45}
+{"ts": 1774395047.1701, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 7.72}
+{"ts": 1774395047.6693, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.45}
+{"ts": 1774395048.5089, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.18}
+{"ts": 1774395058.8319, "cmd": "move_abs", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 9.18}
+{"ts": 1774395059.4937, "cmd": "sync", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.33}
+{"ts": 1774395063.266, "cmd": "save_min", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.92}
+{"ts": 1774395069.5386, "cmd": "ctrl_clear", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 9.22}
+{"ts": 1774396399.3794, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.31}
+{"ts": 1774396399.82, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 6.51}
+{"ts": 1774396400.2384, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.11}
+{"ts": 1774396400.9144, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.23}
+{"ts": 1774396401.3143, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.63}
+{"ts": 1774396406.1331, "cmd": "move_abs", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 9.14}
+{"ts": 1774396409.7718, "cmd": "sync", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.49}
+{"ts": 1774401835.7752, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.41}
+{"ts": 1774401836.8441, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 7.24}
+{"ts": 1774401837.6966, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.18}
+{"ts": 1774401838.657, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 7.35}
+{"ts": 1774401842.4922, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 12.43}
+{"ts": 1774401843.1318, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 7.31}
+{"ts": 1774401846.3534, "cmd": "ctrl_clear", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 6.94}
+{"ts": 1774401846.9976, "cmd": "ctrl_enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 7.35}
+{"ts": 1774401847.6172, "cmd": "ctrl_enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 8.2}
+{"ts": 1774402947.2522, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 10.9}
+{"ts": 1774402947.9369, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 6.3}
+{"ts": 1774402948.6087, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 9.09}
+{"ts": 1774402957.1528, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 9.83}
+{"ts": 1774402957.5262, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 10.37}
+{"ts": 1774402958.57, "cmd": "move_abs", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 7.44}
+{"ts": 1774402959.149, "cmd": "sync", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 5.91}
+{"ts": 1774443888.5363, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 24.35}
+{"ts": 1774443950.1561, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 12.26}
+{"ts": 1774444552.6264, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 166.43}
+{"ts": 1774444557.5558, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 162.2}
+{"ts": 1774444559.3862, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 159.35}
+{"ts": 1774444561.2577, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 162.75}
+{"ts": 1774444567.7001, "cmd": "move_abs", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 161.18}
+{"ts": 1774445131.2936, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 167.04}
+{"ts": 1774445133.8287, "cmd": "disable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 162.23}
+{"ts": 1774445135.5937, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 160.45}
+{"ts": 1774445137.0935, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 160.26}
+{"ts": 1774445139.1118, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 162.36}
+{"ts": 1774445271.284, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 166.91}
+{"ts": 1774445275.432, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 160.23}
+{"ts": 1774445276.6636, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 159.86}
+{"ts": 1774445466.1344, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 373.56}
+{"ts": 1774445470.7121, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 372.79}
+{"ts": 1774445472.3757, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 371.64}
+{"ts": 1774445559.6554, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 377.08}
+{"ts": 1774445560.5541, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 371.86}
+{"ts": 1774445560.7537, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 372.72}
+{"ts": 1774445706.9946, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 370.86}
+{"ts": 1774445710.2546, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 380.44}
+{"ts": 1774445710.4205, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 368.53}
+{"ts": 1774445710.6421, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 368.57}
+{"ts": 1774445710.8002, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 367.04}
+{"ts": 1774445710.9868, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 372.12}
+{"ts": 1774445711.2015, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 368.75}
+{"ts": 1774446112.2214, "cmd": "enable", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 5.49}
+{"ts": 1774446118.3015, "cmd": "move_rel", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 124.79}
+{"ts": 1774446121.6601, "cmd": "move_rel", "ok": true, "result": {"ok": true, "status": 1, "status_name": "ACCEL", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 247.08}
+{"ts": 1774446126.5488, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 369.55}
+{"ts": 1774446132.3355, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 371.4}
+{"ts": 1774446135.9514, "cmd": "move_abs", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 370.24}
+{"ts": 1774446138.53, "cmd": "sync", "ok": true, "result": {"ok": true, "status": 1, "status_name": "ACCEL", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 3.56}
+{"ts": 1774446832.0503, "cmd": "enable", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 1, "encoder": 0, "pos_steps": 0}, "latency_ms": 155.4}
+{"ts": 1774446836.6951, "cmd": "move_rel", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 3.73}
+{"ts": 1774446844.8952, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 459.67}
+{"ts": 1774446849.8164, "cmd": "move_rel", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 2.22}
+{"ts": 1774446864.8875, "cmd": "move_abs", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 157.38}
+{"ts": 1774446895.0955, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 460.6}
+{"ts": 1774446899.0538, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 456.97}
+{"ts": 1774446905.6539, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 466.37}
+{"ts": 1774446911.9459, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 458.6}
+{"ts": 1774446917.8393, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 459.55}
+{"ts": 1774446918.8543, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 461.12}
+{"ts": 1774446919.7675, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 462.66}
+{"ts": 1774446933.7204, "cmd": "move_abs", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 460.95}
+{"ts": 1774446954.4795, "cmd": "move_abs", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 461.34}
+{"ts": 1774446964.8958, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 459.9}
+{"ts": 1774446967.3414, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 459.51}
+{"ts": 1774446968.6038, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 460.39}
+{"ts": 1774446970.2901, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 461.67}
+{"ts": 1774446972.1654, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 461.39}
+{"ts": 1774447423.9454, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 461.13}
+{"ts": 1774447440.2196, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 460.82}
+{"ts": 1774447443.4247, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 460.25}
+{"ts": 1774447445.6891, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 465.41}
+{"ts": 1774447450.2409, "cmd": "move_abs", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 460.5}
+{"ts": 1774447453.6379, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 460.27}
+{"ts": 1774447513.6941, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 462.3}
+{"ts": 1774447515.3521, "cmd": "disable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 459.98}
+{"ts": 1774447516.74, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 462.8}
+{"ts": 1774447908.7124, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 809.73}
+{"ts": 1774447911.5032, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 460.7}
+{"ts": 1774447913.3289, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 463.72}
+{"ts": 1774448011.3383, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 601.37}
+{"ts": 1774448018.1205, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 461.05}
+{"ts": 1774448020.1657, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 703.1}
+{"ts": 1774448032.5247, "cmd": "enable", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 6.13}
+{"ts": 1774448038.6656, "cmd": "move_rel", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 2.73}
+{"ts": 1774448042.7129, "cmd": "move_rel", "ok": true, "result": {"ok": true, "status": 1, "status_name": "ACCEL", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 115.97}
+{"ts": 1774448046.3567, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 461.24}
+{"ts": 1774448068.1836, "cmd": "move_abs", "ok": true, "result": {"ok": true, "status": 1, "status_name": "ACCEL", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 4.03}
+{"ts": 1774448267.9591, "cmd": "enable", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 3.89}
+{"ts": 1774448273.2323, "cmd": "move_rel", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 157.46}
+{"ts": 1774448279.566, "cmd": "move_rel", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 5.28}
+{"ts": 1774448548.1349, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 461.58}
+{"ts": 1774448552.6854, "cmd": "move_rel", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 4.89}
+{"ts": 1774448555.3994, "cmd": "move_rel", "ok": true, "result": {"ok": true, "status": 0, "status_name": "IDLE", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 3.63}
+{"ts": 1774448566.0298, "cmd": "move_rel", "ok": true, "result": {"ok": true, "status": 1, "status_name": "ACCEL", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 3.72}
+{"ts": 1774448574.836, "cmd": "ctrl_clear", "ok": true, "result": {"ok": true, "status": 1, "status_name": "ACCEL", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 1.64}
+{"ts": 1774448578.7022, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 472.89}
+{"ts": 1774448580.3078, "cmd": "move_rel", "ok": true, "result": {"ok": true, "status": 1, "status_name": "ACCEL", "error_flags": 0, "encoder": 0, "pos_steps": 0}, "latency_ms": 4.66}
+{"ts": 1774506287.0056, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 466.93}
+{"ts": 1774506290.3093, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 464.09}
+{"ts": 1774506291.3911, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 465.87}
+{"ts": 1774506292.6053, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 465.75}
+{"ts": 1774506296.4078, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 467.71}
+{"ts": 1774506297.8, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 464.9}
+{"ts": 1774506298.442, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 462.96}
+{"ts": 1774506298.9209, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 463.93}
+{"ts": 1774508011.0902, "cmd": "enable", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 466.75}
+{"ts": 1774508017.891, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 545.28}
+{"ts": 1774508018.3995, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 465.34}
+{"ts": 1774508020.1663, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 465.94}
+{"ts": 1774508020.7856, "cmd": "move_rel", "ok": false, "result": "SPI transfer failed after retries (CRC error)", "latency_ms": 470.22}

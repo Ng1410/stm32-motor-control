@@ -1,0 +1,461 @@
+/* USER CODE BEGIN Header */
+/**
+  ******************************************************************************
+  * @file           : main.c
+  * @brief          : Motor + Encoder + SPI Slave test
+  ******************************************************************************
+  */
+/* USER CODE END Header */
+
+#include "main.h"
+#include <stdint.h>
+#include <string.h>
+
+/* Private includes ----------------------------------------------------------*/
+/* USER CODE BEGIN Includes */
+
+/* USER CODE END Includes */
+
+/* Private typedef -----------------------------------------------------------*/
+/* USER CODE BEGIN PTD */
+
+/* USER CODE END PTD */
+
+/* Private define ------------------------------------------------------------*/
+/* USER CODE BEGIN PD */
+
+/* Motor pins */
+#define STEP_PORT GPIOB
+#define STEP_PIN  GPIO_PIN_0
+
+#define DIR_PORT  GPIOB
+#define DIR_PIN   GPIO_PIN_1
+
+#define ENA_PORT  GPIOB
+#define ENA_PIN   GPIO_PIN_2
+
+/* Encoder pins */
+#define ENC_CS_PORT  GPIOB
+#define ENC_CS_PIN   GPIO_PIN_10
+
+#define ENC_CLK_PORT GPIOB
+#define ENC_CLK_PIN  GPIO_PIN_11
+
+#define ENC_DO_PORT  GPIOB
+#define ENC_DO_PIN   GPIO_PIN_12
+
+/* SPI protocol */
+#define SPI_PACKET_SIZE 8
+
+#define CMD_NOP           0x00
+#define CMD_GET_STATUS    0x01
+#define CMD_ENABLE        0x10
+#define CMD_DISABLE       0x11
+#define CMD_DIR_CW        0x12
+#define CMD_DIR_CCW       0x13
+#define CMD_STEP_BURST    0x20
+#define CMD_SET_ZERO      0x30
+#define CMD_SET_MAX       0x31
+
+/* USER CODE END PD */
+
+/* Private macro -------------------------------------------------------------*/
+/* USER CODE BEGIN PM */
+
+/* USER CODE END PM */
+
+/* Private variables ---------------------------------------------------------*/
+SPI_HandleTypeDef hspi1;
+
+/* USER CODE BEGIN PV */
+volatile uint16_t enc_value = 0;
+volatile uint16_t enc_zero  = 0;
+volatile uint16_t enc_max   = 1023;
+volatile float    enc_percent = 0.0f;
+
+volatile uint8_t  zero_set = 0;
+volatile uint8_t  max_set  = 0;
+
+volatile uint8_t  motor_is_enabled = 0;
+volatile uint8_t  current_dir = 1;   /* 1=CW, 0=CCW */
+volatile uint32_t pulse_counter = 0;
+
+uint8_t spi_rx[SPI_PACKET_SIZE];
+uint8_t spi_tx[SPI_PACKET_SIZE];
+/* USER CODE END PV */
+
+/* Private function prototypes -----------------------------------------------*/
+void SystemClock_Config(void);
+static void MX_GPIO_Init(void);
+static void MX_SPI1_Init(void);
+void MPU_Config(void);
+
+/* USER CODE BEGIN PFP */
+void motor_enable(void);
+void motor_disable(void);
+void set_dir(uint8_t dir);
+void step_pulse_fast(void);
+
+uint16_t read_encoder(void);
+void set_zero_position(void);
+void set_max_position(void);
+float get_percent_position(void);
+
+void update_status_packet(void);
+void process_spi_command(void);
+/* USER CODE END PFP */
+
+/* Private user code ---------------------------------------------------------*/
+/* USER CODE BEGIN 0 */
+
+void motor_enable(void)
+{
+  /* TB6600: ENA LOW = ENABLE */
+  HAL_GPIO_WritePin(ENA_PORT, ENA_PIN, GPIO_PIN_RESET);
+  motor_is_enabled = 1;
+}
+
+void motor_disable(void)
+{
+  HAL_GPIO_WritePin(ENA_PORT, ENA_PIN, GPIO_PIN_SET);
+  motor_is_enabled = 0;
+}
+
+void set_dir(uint8_t dir)
+{
+  current_dir = dir;
+  HAL_GPIO_WritePin(DIR_PORT, DIR_PIN, dir ? GPIO_PIN_SET : GPIO_PIN_RESET);
+}
+
+void step_pulse_fast(void)
+{
+  if (!motor_is_enabled) return;
+
+  HAL_GPIO_WritePin(STEP_PORT, STEP_PIN, GPIO_PIN_SET);
+  for (volatile int d = 0; d < 200; d++);
+  HAL_GPIO_WritePin(STEP_PORT, STEP_PIN, GPIO_PIN_RESET);
+  for (volatile int d = 0; d < 200; d++);
+
+  pulse_counter++;
+}
+
+uint16_t read_encoder(void)
+{
+  uint16_t value = 0;
+
+  HAL_GPIO_WritePin(ENC_CS_PORT, ENC_CS_PIN, GPIO_PIN_RESET);
+  for (volatile int d = 0; d < 200; d++);
+
+  for (int i = 0; i < 10; i++)
+  {
+    HAL_GPIO_WritePin(ENC_CLK_PORT, ENC_CLK_PIN, GPIO_PIN_SET);
+    for (volatile int d = 0; d < 200; d++);
+
+    value <<= 1;
+    if (HAL_GPIO_ReadPin(ENC_DO_PORT, ENC_DO_PIN))
+      value |= 1U;
+
+    HAL_GPIO_WritePin(ENC_CLK_PORT, ENC_CLK_PIN, GPIO_PIN_RESET);
+    for (volatile int d = 0; d < 200; d++);
+  }
+
+  HAL_GPIO_WritePin(ENC_CS_PORT, ENC_CS_PIN, GPIO_PIN_SET);
+  for (volatile int d = 0; d < 200; d++);
+
+  return value;
+}
+
+void set_zero_position(void)
+{
+  enc_zero = enc_value;
+  zero_set = 1;
+}
+
+void set_max_position(void)
+{
+  enc_max = enc_value;
+  max_set = 1;
+}
+
+float get_percent_position(void)
+{
+  if (!zero_set || !max_set) return 0.0f;
+  if (enc_max <= enc_zero)   return 0.0f;
+  if (enc_value <= enc_zero) return 0.0f;
+  if (enc_value >= enc_max)  return 100.0f;
+
+  return ((float)(enc_value - enc_zero) * 100.0f) / (float)(enc_max - enc_zero);
+}
+
+void update_status_packet(void)
+{
+  /* Simple 8-byte response */
+  spi_tx[0] = 0xA5;                           /* header */
+  spi_tx[1] = (motor_is_enabled ? 0x01 : 0x00) |
+              (current_dir      ? 0x02 : 0x00) |
+              (zero_set         ? 0x04 : 0x00) |
+              (max_set          ? 0x08 : 0x00);
+
+  spi_tx[2] = (uint8_t)(enc_value >> 8);
+  spi_tx[3] = (uint8_t)(enc_value & 0xFF);
+
+  spi_tx[4] = (uint8_t)(enc_zero >> 8);
+  spi_tx[5] = (uint8_t)(enc_zero & 0xFF);
+
+  spi_tx[6] = (uint8_t)(enc_max >> 8);
+  spi_tx[7] = (uint8_t)(enc_max & 0xFF);
+}
+
+void process_spi_command(void)
+{
+  uint16_t burst_steps = ((uint16_t)spi_rx[1] << 8) | spi_rx[2];
+
+  switch (spi_rx[0])
+  {
+    case CMD_NOP:
+    case CMD_GET_STATUS:
+      break;
+
+    case CMD_ENABLE:
+      motor_enable();
+      break;
+
+    case CMD_DISABLE:
+      motor_disable();
+      break;
+
+    case CMD_DIR_CW:
+      set_dir(1);
+      break;
+
+    case CMD_DIR_CCW:
+      set_dir(0);
+      break;
+
+    case CMD_STEP_BURST:
+      for (uint16_t i = 0; i < burst_steps; i++)
+      {
+        step_pulse_fast();
+        enc_value = read_encoder();
+        enc_percent = get_percent_position();
+      }
+      break;
+
+    case CMD_SET_ZERO:
+      set_zero_position();
+      break;
+
+    case CMD_SET_MAX:
+      set_max_position();
+      break;
+
+    default:
+      break;
+  }
+}
+
+/* USER CODE END 0 */
+
+int main(void)
+{
+  MPU_Config();
+  HAL_Init();
+  SystemClock_Config();
+  MX_GPIO_Init();
+  MX_SPI1_Init();
+
+  /* USER CODE BEGIN 2 */
+  HAL_GPIO_WritePin(STEP_PORT, STEP_PIN, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(DIR_PORT,  DIR_PIN,  GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(ENA_PORT,  ENA_PIN,  GPIO_PIN_SET);
+
+  HAL_GPIO_WritePin(ENC_CS_PORT,  ENC_CS_PIN,  GPIO_PIN_SET);
+  HAL_GPIO_WritePin(ENC_CLK_PORT, ENC_CLK_PIN, GPIO_PIN_RESET);
+
+  HAL_Delay(200);
+
+  motor_enable();
+  set_dir(1);
+
+  memset(spi_rx, 0, sizeof(spi_rx));
+  memset(spi_tx, 0, sizeof(spi_tx));
+  update_status_packet();
+  /* USER CODE END 2 */
+
+  while (1)
+  {
+    /* USER CODE BEGIN WHILE */
+
+    /* მუდმივი status update */
+    enc_value = read_encoder();
+    enc_percent = get_percent_position();
+    update_status_packet();
+
+    /* SPI full-duplex exchange:
+       Jetson clock-ს როცა მისცემს, აქ მოხდება გაცვლა */
+    if (HAL_SPI_TransmitReceive(&hspi1, spi_tx, spi_rx, SPI_PACKET_SIZE, 5) == HAL_OK)
+    {
+      process_spi_command();
+      update_status_packet();
+    }
+
+    /* USER CODE END WHILE */
+
+    /* USER CODE BEGIN 3 */
+  }
+  /* USER CODE END 3 */
+}
+
+/**
+  * @brief System Clock Configuration
+  */
+void SystemClock_Config(void)
+{
+  RCC_OscInitTypeDef RCC_OscInitStruct = {0};
+  RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+
+  HAL_PWREx_ConfigSupply(PWR_LDO_SUPPLY);
+  __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE3);
+
+  while(!__HAL_PWR_GET_FLAG(PWR_FLAG_VOSRDY)) {}
+
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
+  RCC_OscInitStruct.HSIState = RCC_HSI_DIV1;
+  RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+  RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
+  if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK
+                              | RCC_CLOCKTYPE_SYSCLK
+                              | RCC_CLOCKTYPE_PCLK1
+                              | RCC_CLOCKTYPE_PCLK2
+                              | RCC_CLOCKTYPE_D3PCLK1
+                              | RCC_CLOCKTYPE_D1PCLK1;
+  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSI;
+  RCC_ClkInitStruct.SYSCLKDivider = RCC_SYSCLK_DIV1;
+  RCC_ClkInitStruct.AHBCLKDivider = RCC_HCLK_DIV1;
+  RCC_ClkInitStruct.APB3CLKDivider = RCC_APB3_DIV1;
+  RCC_ClkInitStruct.APB1CLKDivider = RCC_APB1_DIV1;
+  RCC_ClkInitStruct.APB2CLKDivider = RCC_APB2_DIV1;
+  RCC_ClkInitStruct.APB4CLKDivider = RCC_APB4_DIV1;
+
+  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+}
+
+/**
+  * @brief SPI1 Initialization Function
+  */
+static void MX_SPI1_Init(void)
+{
+  hspi1.Instance = SPI1;
+  hspi1.Init.Mode = SPI_MODE_SLAVE;
+  hspi1.Init.Direction = SPI_DIRECTION_2LINES;
+  hspi1.Init.DataSize = SPI_DATASIZE_8BIT;
+  hspi1.Init.CLKPolarity = SPI_POLARITY_LOW;
+  hspi1.Init.CLKPhase = SPI_PHASE_1EDGE;
+  hspi1.Init.NSS = SPI_NSS_HARD_INPUT;
+  hspi1.Init.FirstBit = SPI_FIRSTBIT_MSB;
+  hspi1.Init.TIMode = SPI_TIMODE_DISABLE;
+  hspi1.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
+  hspi1.Init.CRCPolynomial = 0x7;
+  hspi1.Init.NSSPMode = SPI_NSS_PULSE_DISABLE;
+  hspi1.Init.NSSPolarity = SPI_NSS_POLARITY_LOW;
+  hspi1.Init.FifoThreshold = SPI_FIFO_THRESHOLD_01DATA;
+  hspi1.Init.TxCRCInitializationPattern = SPI_CRC_INITIALIZATION_ALL_ZERO_PATTERN;
+  hspi1.Init.RxCRCInitializationPattern = SPI_CRC_INITIALIZATION_ALL_ZERO_PATTERN;
+  hspi1.Init.MasterSSIdleness = SPI_MASTER_SS_IDLENESS_00CYCLE;
+  hspi1.Init.MasterInterDataIdleness = SPI_MASTER_INTERDATA_IDLENESS_00CYCLE;
+  hspi1.Init.MasterReceiverAutoSusp = SPI_MASTER_RX_AUTOSUSP_DISABLE;
+  hspi1.Init.MasterKeepIOState = SPI_MASTER_KEEP_IO_STATE_DISABLE;
+  hspi1.Init.IOSwap = SPI_IO_SWAP_DISABLE;
+
+  if (HAL_SPI_Init(&hspi1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+}
+
+/**
+  * @brief GPIO Initialization Function
+  */
+static void MX_GPIO_Init(void)
+{
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+  __HAL_RCC_GPIOB_CLK_ENABLE();
+  __HAL_RCC_GPIOA_CLK_ENABLE();
+
+  /* Initial levels */
+  HAL_GPIO_WritePin(GPIOB, STEP_Pin | DIR_Pin | CLK_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, ENA_Pin | CS_Pin, GPIO_PIN_SET);
+
+  /* STEP + ENC_CLK */
+  GPIO_InitStruct.Pin = STEP_Pin | CLK_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /* DIR + ENA + ENC_CS */
+  GPIO_InitStruct.Pin = DIR_Pin | ENA_Pin | CS_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_MEDIUM;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /* ENC_DO input */
+  GPIO_InitStruct.Pin = DO_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(DO_GPIO_Port, &GPIO_InitStruct);
+
+  /* SPI1 pins: PA4 PA5 PA6 PA7 */
+  GPIO_InitStruct.Pin = GPIO_PIN_4 | GPIO_PIN_5 | GPIO_PIN_6 | GPIO_PIN_7;
+  GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+  GPIO_InitStruct.Alternate = GPIO_AF5_SPI1;
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+}
+
+void MPU_Config(void)
+{
+  MPU_Region_InitTypeDef MPU_InitStruct = {0};
+
+  HAL_MPU_Disable();
+
+  MPU_InitStruct.Enable = MPU_REGION_ENABLE;
+  MPU_InitStruct.Number = MPU_REGION_NUMBER0;
+  MPU_InitStruct.BaseAddress = 0x0;
+  MPU_InitStruct.Size = MPU_REGION_SIZE_4GB;
+  MPU_InitStruct.SubRegionDisable = 0x87;
+  MPU_InitStruct.TypeExtField = MPU_TEX_LEVEL0;
+  MPU_InitStruct.AccessPermission = MPU_REGION_NO_ACCESS;
+  MPU_InitStruct.DisableExec = MPU_INSTRUCTION_ACCESS_DISABLE;
+  MPU_InitStruct.IsShareable = MPU_ACCESS_SHAREABLE;
+  MPU_InitStruct.IsCacheable = MPU_ACCESS_NOT_CACHEABLE;
+  MPU_InitStruct.IsBufferable = MPU_ACCESS_NOT_BUFFERABLE;
+
+  HAL_MPU_ConfigRegion(&MPU_InitStruct);
+  HAL_MPU_Enable(MPU_PRIVILEGED_DEFAULT);
+}
+
+void Error_Handler(void)
+{
+  __disable_irq();
+  while (1)
+  {
+  }
+}
+
+#ifdef USE_FULL_ASSERT
+void assert_failed(uint8_t *file, uint32_t line)
+{
+}
+#endif
